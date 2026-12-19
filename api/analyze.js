@@ -43,11 +43,11 @@ module.exports = async (req, res) => {
   const parts = [...imgs.map((data) => ({ inlineData: { mimeType: 'image/jpeg', data } })), { text: prompt }];
 
   try {
-    const primary = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
-    const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash';
+    const primary = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+    const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash';
     let r = await callGemini(primary, key, parts);
     // If the primary model isn't available on this API/key, try the fallback once.
-    if ((r.status === 404 || r.status === 400) && fallback && fallback !== primary) {
+    if ((r.status === 404 || r.status === 503) && fallback && fallback !== primary) {
       console.error('Primary model failed', r.status, await r.text());
       r = await callGemini(fallback, key, parts);
     }
