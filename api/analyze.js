@@ -1,10 +1,24 @@
-// Vercel serverless function: keeps your Anthropic API key on the server.
+// Vercel serverless function: keeps your Gemini API key on the server.
 const hits = new Map(); // best-effort per-instance rate limit
+const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
+const SYSTEM = 'You analyse medical documents for patients. Reply with ONLY one valid JSON object and nothing else: no markdown fences, no commentary.';
+
+async function callGemini(model, key, parts) {
+  return fetch(`${BASE}${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: 'user', parts }],
+      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192, temperature: 0.3 },
+    }),
+  });
+}
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
 
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'server_not_configured' });
 
   // Optional shared access code (set ACCESS_CODE in Vercel to enable)
@@ -26,29 +40,28 @@ module.exports = async (req, res) => {
     return res.status(400).json({ error: 'bad_request' });
   }
   const imgs = Array.isArray(images) ? images.slice(0, 6).filter((d) => typeof d === 'string' && d.length < 2.5e6) : [];
-
-  const content = [
-    ...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })),
-    { type: 'text', text: prompt },
-  ];
+  const parts = [...imgs.map((data) => ({ inlineData: { mimeType: 'image/jpeg', data } })), { text: prompt }];
 
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
-        max_tokens: 6000,
-        system: 'You analyse medical documents for patients. Reply with ONLY one valid JSON object and nothing else: no markdown fences, no commentary.',
-        messages: [{ role: 'user', content }],
-      }),
-    });
+    const primary = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+    const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash';
+    let r = await callGemini(primary, key, parts);
+    // If the primary model isn't available on this API/key, try the fallback once.
+    if ((r.status === 404 || r.status === 400) && fallback && fallback !== primary) {
+      console.error('Primary model failed', r.status, await r.text());
+      r = await callGemini(fallback, key, parts);
+    }
     if (!r.ok) {
-      console.error('Anthropic error', r.status, await r.text());
+      console.error('Gemini error', r.status, await r.text());
       return res.status(502).json({ error: r.status === 429 ? 'rate_limited' : 'upstream_error' });
     }
     const data = await r.json();
-    const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+    if (data.promptFeedback && data.promptFeedback.blockReason) return res.status(422).json({ error: 'blocked' });
+    const cand = (data.candidates || [])[0];
+    const text = ((cand && cand.content && cand.content.parts) || [])
+      .filter((p) => typeof p.text === 'string' && !p.thought)
+      .map((p) => p.text)
+      .join('');
     const a = text.indexOf('{'), b = text.lastIndexOf('}');
     if (a < 0 || b < a) return res.status(502).json({ error: 'bad_model_output' });
     return res.status(200).json({ result: JSON.parse(text.slice(a, b + 1)) });
