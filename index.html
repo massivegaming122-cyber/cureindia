@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CureIndia – Medical Report Analyser</title>
+<meta name="description" content="CureIndia merges your medical reports into one clear summary with a fit / not-fit verdict, warning signs and a downloadable PDF. AI-generated, may not be accurate.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🩺</text></svg>">
+<meta name="theme-color" content="#0f8a73">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f4f8f6;--card:#fff;--ink:#16302b;--mute:#5c7770;--line:#dbe7e2;--brand:#0f8a73;--brand2:#e8890c;--ok:#13795b;--okbg:#dff4ec;--warn:#9a6200;--warnbg:#fdf0d5;--bad:#b3261e;--badbg:#fde4e1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1a17;--card:#162622;--ink:#e6f2ee;--mute:#93aca5;--line:#27403a;--brand:#3fcfae;--brand2:#f5a742;--ok:#6fe0b8;--okbg:#17382f;--warn:#f5c26b;--warnbg:#3b2f14;--bad:#ff9a92;--badbg:#411d1a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1a17;--card:#162622;--ink:#e6f2ee;--mute:#93aca5;--line:#27403a;--brand:#3fcfae;--brand2:#f5a742;--ok:#6fe0b8;--okbg:#17382f;--warn:#f5c26b;--warnbg:#3b2f14;--bad:#ff9a92;--badbg:#411d1a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;font-size:24px}
+h1{margin:0;font-size:1.7rem;letter-spacing:-.5px}h1 span{color:var(--brand)}
+.tag{color:var(--mute);margin:2px 0 16px}
+.disc{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn);border-radius:12px;padding:12px 14px;font-size:.92rem;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.drop{border:2px dashed var(--brand);border-radius:16px;padding:28px 16px;text-align:center;cursor:pointer;transition:.2s}
+.drop.over{background:var(--okbg)}.drop b{display:block;font-size:1.1rem}.drop small{color:var(--mute)}
+.files{list-style:none;margin:12px 0 0;padding:0}
+.files li{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-top:8px;font-size:.92rem}
+.files li .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.files li .s{color:var(--mute);font-size:.8rem}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button.go{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600;padding:12px 22px;font-size:1rem}
+button.go:disabled{opacity:.5;cursor:not-allowed}
+.x{padding:2px 9px}
+textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:var(--bg);color:var(--ink);resize:vertical}
+details summary{cursor:pointer;color:var(--brand);font-weight:600;margin-top:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+#status{color:var(--mute)}.err{color:var(--bad)}
+h2{font-size:1.15rem;margin:0 0 10px}
+.hero{border-left:6px solid var(--brand)}
+.hero.watch{border-color:var(--brand2)}.hero.attention{border-color:var(--bad)}
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.normal{background:var(--okbg);color:var(--ok)}.watch{background:var(--warnbg);color:var(--warn)}.attention{background:var(--badbg);color:var(--bad)}
+.urgent{background:var(--badbg);color:var(--bad);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.urgent ul{margin:6px 0 0;padding-left:20px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.f{border:1px solid var(--line);border-radius:12px;padding:12px}.f h3{margin:6px 0 4px;font-size:1rem}.f p{margin:0;color:var(--mute);font-size:.92rem}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:.8rem;text-transform:uppercase}
+ul.l{margin:0;padding-left:20px}ul.l li{margin:5px 0}
+.muted{color:var(--mute);font-size:.9rem}
+footer{color:var(--mute);font-size:.8rem;text-align:center;margin-top:24px}
+.top{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#0f8a73,#0b5d6b 60%,#e8890c);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,138,115,.25)}
+.top h1{color:#fff;font-size:2rem}.top h1 span{color:#ffd58a}.top p{margin:2px 0 0;opacity:.92}
+.top .logo{background:rgba(255,255,255,.2);width:56px;height:56px;font-size:30px}
+.steps{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.steps div{flex:1;min-width:130px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:.88rem;color:var(--mute)}
+.steps b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;margin-right:8px;font-size:.8rem}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chipb{border-radius:99px;padding:6px 14px}.chipb.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.pf{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.pf input,.pf select,#lang{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}#lang{width:auto}
+.verdict{display:flex;gap:16px;align-items:center;border-radius:18px;padding:20px;margin-bottom:16px;animation:rise .5s}
+.verdict .vi{font-size:3rem}.verdict h2{font-size:1.4rem;margin:2px 0 6px}.verdict p{margin:0}.verdict small{font-weight:700;letter-spacing:.8px}
+.stats{display:flex;gap:10px;margin-top:14px}.stat{flex:1;text-align:center;border-radius:12px;padding:10px}.stat b{display:block;font-size:1.6rem}.stat span{font-size:.8rem}
+.card{animation:rise .4s}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+a.abtn{display:inline-block;padding:8px 14px;border-radius:10px;border:1px solid var(--line);color:var(--ink);text-decoration:none;background:var(--card)}
+footer button{font-size:.8rem;padding:4px 10px;margin:0 3px 8px}
+@media print{.top,.steps,.up,.pfcard,.noprint{display:none!important}body{background:#fff;color:#000}.card,.verdict{break-inside:avoid;animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section class="top"><div class="logo">🩺</div><div><h1>Cure<span>India</span></h1><p>Your medical reports, merged and explained in plain language.</p></div></section>
+<div class="steps"><div><b>1</b>Choose person</div><div><b>2</b>Upload reports</div><div><b>3</b>Get your verdict</div></div>
+<div class="disc"><b>⚠️ Important disclaimer:</b> CureIndia uses AI and <b>may not be accurate</b>. It can miss details or misread scans. This is not medical advice, a diagnosis or a treatment plan. Always confirm with a qualified doctor. In an emergency, call <b>112</b> or go to the nearest hospital.</div>
+
+<div class="card pfcard"><b>👤 Who are these reports for?</b>
+<div class="chips" id="chips"></div>
+<div class="pf"><input id="pn" placeholder="Name"><input id="pa" type="number" min="0" max="120" placeholder="Age"><select id="ps"><option value="">Sex</option><option>Female</option><option>Male</option><option>Other</option></select><input id="pc" placeholder="Known conditions, habits (optional)"></div>
+<div class="row"><button id="pd" class="x">Remove this person</button><span class="muted">Profiles and results are saved only on this device.</span></div></div>
+<div class="card up">
+<div class="drop" id="drop"><b>📄 Drop reports here or tap to upload</b><small>PDFs or photos (JPG, PNG). Add as many as you like.</small></div>
+<input type="file" id="pick" accept="application/pdf,image/*" multiple hidden>
+<ul class="files" id="files"></ul>
+<details><summary>Or paste report text</summary><textarea id="txt" placeholder="Paste text from any report here…"></textarea></details>
+<div class="row"><label class="muted" for="lang">Report language</label><select id="lang"><option value="English">English</option><option value="Hindi (हिन्दी)">हिन्दी</option><option value="Bengali (বাংলা)">বাংলা</option></select><button class="go" id="go" disabled>Merge &amp; analyse</button><button id="demo">🧪 Try a sample</button><button id="dl" hidden>⬇ Download merged text</button><span id="status"></span></div>
+<p class="muted" style="margin:12px 0 0">PDFs are read in your browser. The extracted text (and photos of scanned pages) is sent securely to an AI service (Anthropic’s Claude) for analysis. Avoid sharing more than you need.</p>
+</div>
+<div id="out"></div>
+<footer><div class="noprint"><button id="fs">🔍 Larger text</button><button id="clr">🗑 Clear saved data</button></div>CureIndia · For information only · Not a substitute for professional medical advice</footer>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+let docs=[];
+let sample=null, imgOK=false, merged='';
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let profs=LS.get('ci_profs')||[{id:'me',name:'Me',age:'',sex:'',notes:''}],cur=LS.get('ci_cur');
+if(!profs.find(p=>p.id===cur))cur=profs[0].id;
+const P=()=>profs.find(p=>p.id===cur)||profs[0];
+function pick2(id){cur=id;LS.set('ci_cur',id);chips();fill();loadSaved()}
+function chips(){const c=$('#chips');c.textContent='';profs.forEach(p=>{const b=el('button','chipb'+(p.id===cur?' on':''),'👤 '+p.name);b.onclick=()=>pick2(p.id);c.append(b)});const a=el('button','chipb','＋ Add person');a.onclick=()=>{const id='p'+Date.now();profs.push({id,name:'Family member',age:'',sex:'',notes:''});LS.set('ci_profs',profs);pick2(id);$('#pn').select()};c.append(a)}
+function fill(){const p=P();$('#pn').value=p.name;$('#pa').value=p.age;$('#ps').value=p.sex;$('#pc').value=p.notes}
+function saveProf(){const p=P();p.name=$('#pn').value.trim()||'Me';p.age=$('#pa').value;p.sex=$('#ps').value;p.notes=$('#pc').value.trim();LS.set('ci_profs',profs);chips()}
+function save(r){LS.set('ci_res_'+cur,{r,t:new Date().toLocaleString()})}
+function loadSaved(){const o=$('#out');o.textContent='';const s=LS.get('ci_res_'+cur);if(s&&s.r){show(s.r);o.prepend(el('p','muted noprint','Showing the last saved analysis for '+P().name+' ('+s.t+').'))}}
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+sample=true;imgOK=true;
+
+const drop=$('#drop'),pick=$('#pick');
+drop.onclick=()=>pick.click();
+pick.onchange=()=>{add(pick.files);pick.value=''};
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>add(ev.dataTransfer.files));
+$('#txt').oninput=refresh;
+
+async function add(list){
+  for(const f of list){
+    const d={name:f.name,text:'',images:[],note:'reading…'};docs.push(d);render();
+    try{
+      if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
+        const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+        for(let p=1;p<=pdf.numPages;p++){const c=await (await pdf.getPage(p)).getTextContent();d.text+=c.items.map(i=>i.str).join(' ')+'\n'}
+        d.note=pdf.numPages+' page'+(pdf.numPages>1?'s':'');
+        if(d.text.trim().length<80*pdf.numPages/2){
+          if(imgOK){
+            for(let p=1;p<=Math.min(pdf.numPages,3);p++){
+              const pg=await pdf.getPage(p),vp=pg.getViewport({scale:1.5}),cv=document.createElement('canvas');
+              cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+              d.images.push(await new Promise(r=>cv.toBlob(r,'image/jpeg',.8)));
+            }
+            d.note+=' · scanned, will be read as images';
+          }else d.note+=' · little text found (scanned?)';
+        }
+      }else if(f.type.startsWith('image/')){
+        if(imgOK){d.images.push(f);d.note='image';}else d.note='images not supported here';
+      }else{d.text=await f.text();d.note='text'}
+    }catch(e){d.note='could not read this file'}
+    render();
+  }
+}
+function render(){
+  const ul=$('#files');ul.textContent='';
+  docs.forEach((d,i)=>{
+    const li=document.createElement('li');
+    const n=document.createElement('span');n.className='n';n.textContent='📎 '+d.name;
+    const s=document.createElement('span');s.className='s';s.textContent=d.note;
+    const x=document.createElement('button');x.className='x';x.textContent='✕';x.onclick=()=>{docs.splice(i,1);render()};
+    li.append(n,s,x);ul.append(li);
+  });
+  refresh();
+}
+function refresh(){$('#go').disabled=!(docs.some(d=>d.text.trim()||d.images.length)||$('#txt').value.trim())}
+
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function st(s){return ['normal','watch','attention'].includes(s)?s:'watch'}
+function sec(title){const c=el('div','card');c.append(el('h2',null,title));$('#out').append(c);return c}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function saveFile(name,data){const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+async function toJpeg(b){const bm=await createImageBitmap(b),k=Math.min(1,1400/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return new Promise(r=>c.toBlob(x=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(x)},'image/jpeg',.75))}
+async function analyze(prompt,images){
+  const imgs=await Promise.all(images.map(toJpeg));
+  for(let t=0;t<2;t++){
+    let code='';try{code=sessionStorage.getItem('ci_code')||''}catch(e){}
+    const res=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json','x-access-code':code},body:JSON.stringify({prompt,images:imgs})});
+    if(res.status===401&&t===0){const c=window.prompt('Enter the access code');if(!c)throw{code:'cancelled'};try{sessionStorage.setItem('ci_code',c)}catch(e){}continue}
+    const d=await res.json().catch(()=>({}));
+    if(!res.ok)throw{code:d.error||'failed'};
+    return d.result;
+  }
+}
+async function makePdf(r,btn){
+  btn.disabled=true;btn.textContent='⏳ Preparing your PDF…';
+  try{
+    const dl={save:o=>saveFile(o.filename,o.data)};
+    const p=P(),V=r.verdict||{},e=esc,S={normal:['#13795b','#dff4ec','Normal'],watch:['#9a6200','#fdf0d5','Watch'],attention:['#b3261e','#fde4e1','Attention']};
+    const lvl={fit:['normal','You look fit'],caution:['watch','Fit, with cautions'],unfit:['attention','Not looking fit yet']}[V.level]||['watch','Fit, with cautions'],vc=S[lvl[0]];
+    const root=document.createElement('div');root.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#16302b;font:14px/1.5 system-ui,"Segoe UI",Roboto,sans-serif';
+    const B=(h,pd)=>{const d=document.createElement('div');d.style.cssText='background:#fff;padding:'+(pd||'0 40px 14px');d.innerHTML=h;root.append(d)};
+    const chip=s=>{const c=S[st(s)];return `<span style="background:${c[1]};color:${c[0]};padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700">${c[2].toUpperCase()}</span>`};
+    const H=t=>`<div style="font-size:16px;font-weight:700;color:#0b5d6b;border-bottom:2px solid #dbe7e2;padding-bottom:4px;margin:6px 0 10px">${e(t)}</div>`;
+    const ul=a=>'<ul style="margin:0;padding-left:20px">'+a.map(x=>'<li style="margin:4px 0">'+e(typeof x==='string'?x:JSON.stringify(x))+'</li>').join('')+'</ul>';
+    const sect=(t,a)=>{if(a&&a.length)for(let i=0;i<a.length;i+=10)B((i?'':H(t))+ul(a.slice(i,i+10)))};
+    const rid='CI-'+Math.random().toString(36).slice(2,8).toUpperCase();
+    B(`<div style="background:linear-gradient(135deg,#0f8a73,#0b5d6b 65%,#e8890c);color:#fff;padding:26px 40px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px"><div><div style="font-size:30px;font-weight:800">🩺 CureIndia</div><div style="opacity:.9">AI Medical Report Analysis</div></div><div style="text-align:right;font-size:12px">Report ID: ${rid}<br>Generated: ${e(new Date().toLocaleString())}</div></div>`,'0');
+    B(`<table style="width:100%;border:1px solid #dbe7e2;font-size:13px;border-collapse:separate;padding:8px"><tr><td><b>Patient</b><br>${e(p.name)}</td><td><b>Age / Sex</b><br>${e(p.age||'–')} / ${e(p.sex||'–')}</td><td><b>Documents analysed</b><br>${(r.documents||[]).length||docs.length||1}</td></tr><tr><td colspan="3" style="padding-top:8px"><b>Known conditions / habits</b><br>${e(p.notes||'None provided')}</td></tr></table>`);
+    B(`<div style="border-left:8px solid ${vc[0]};background:${vc[1]};padding:16px 18px;border-radius:10px"><div style="font-size:11px;font-weight:800;letter-spacing:1px;color:${vc[0]}">FINAL VERDICT · ${e(lvl[1].toUpperCase())}</div><div style="font-size:20px;font-weight:800;margin:4px 0">${e(V.headline||lvl[1])}</div><div>${e(V.reasoning||'')}</div></div><div style="font-size:11px;color:#5c7770;margin-top:6px">General impression from the submitted reports only. Not a medical fitness certificate.</div>`);
+    B(H('Summary')+`<div>${e(r.summary||'')}</div>`+(r.score!=null?`<div style="margin-top:8px;font-weight:700">Report score: ${e(Math.round(+r.score||0))} / 100</div>`:''));
+    if(r.urgent&&r.urgent.length)B(`<div style="background:#fde4e1;color:#b3261e;padding:12px 16px;border-radius:10px"><b>🚨 Please see a doctor promptly about:</b>${ul(r.urgent)}</div>`);
+    sect('🚩 Warning signs: get medical help promptly if you notice',V.warning_signs);
+    if(V.when_to_follow_up)B(`<div>🗓 <b>Follow-up:</b> ${e(V.when_to_follow_up)}</div>`);
+    const fd=r.findings||[];for(let i=0;i<fd.length;i+=4)B((i?'':H('Key findings'))+fd.slice(i,i+4).map(f=>`<div style="border:1px solid #dbe7e2;border-radius:8px;padding:8px 12px;margin-bottom:8px">${chip(f.status)} <b>${e(f.title)}</b><div style="color:#5c7770;font-size:13px">${e(f.detail)}</div></div>`).join(''));
+    const lb=r.labs||[];for(let i=0;i<lb.length;i+=12)B((i?'':H('Test results'))+'<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:#f4f8f6;text-align:left"><th style="padding:6px">Test</th><th>Result</th><th>Normal range</th><th>Status</th><th>Meaning</th></tr>'+lb.slice(i,i+12).map(l=>`<tr style="border-bottom:1px solid #dbe7e2;vertical-align:top"><td style="padding:6px"><b>${e(l.test)}</b></td><td>${e(l.value)}</td><td>${e(l.range||'–')}</td><td>${chip(l.status)}</td><td>${e(l.note||'')}</td></tr>`).join('')+'</table>');
+    sect('Changes over time',r.trends);sect('Conditions mentioned',r.conditions);
+    sect('Medicines mentioned',(r.medications||[]).map(m=>typeof m==='string'?m:m.name+(m.detail?' – '+m.detail:'')));
+    sect('Questions to ask your doctor',r.questions);sect('Possible next steps to discuss',r.next_steps);sect('Which doctor to consult',r.specialists);sect('Diet & lifestyle ideas',r.diet);
+    sect('Medical terms made simple',(r.glossary||[]).map(g=>(g.term||'')+': '+(g.meaning||'')));
+    sect('Emergency & help numbers (India)',['112: national emergency number','108: ambulance service (most states)','14416: Tele-MANAS free mental health helpline','14555: Ayushman Bharat (PM-JAY) helpline']);
+    B(`<div style="margin-top:10px;border:1px dashed #9a6200;background:#fdf0d5;color:#7a4e00;padding:12px 16px;border-radius:10px;font-size:12px"><b>⚠️ Disclaimer:</b> This report was generated by AI from the documents you provided. It may not be accurate, may miss details, and is not medical advice, a diagnosis or a treatment plan. Please confirm everything with a qualified doctor.</div><div style="margin-top:26px;display:flex;justify-content:space-between;font-size:12px;color:#5c7770"><div style="border-top:1px solid #5c7770;padding-top:4px;width:300px">Doctor’s remarks / signature</div><div style="border-top:1px solid #5c7770;padding-top:4px;width:150px">Date</div></div>`);
+    document.body.append(root);
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297;let y=0;
+    for(const blk of root.children){const cv=await html2canvas(blk,{scale:2,backgroundColor:'#ffffff',logging:false}),h=cv.height*PW/cv.width;
+      if(y>0&&y+h>PH-14){pdf.addPage();y=0}pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,y,PW,h);y+=h}
+    root.remove();const n=pdf.getNumberOfPages();
+    for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(120);pdf.text('CureIndia · AI-generated, may not be accurate · Not medical advice',10,PH-6);pdf.text('Page '+i+' of '+n,PW-10,PH-6,{align:'right'})}
+    await dl.save({filename:'CureIndia-report-'+((p.name||'report').replace(/[^\w-]+/g,'_'))+'.pdf',data:pdf.output('blob')});
+    btn.textContent='✅ PDF ready';
+  }catch(err){btn.textContent=err&&err.code==='declined'?'Download cancelled':'Could not create the PDF. Try again.'}
+  btn.disabled=false;
+}
+function chart(s){const W=320,H=110,pts=s.points.map(p=>({d:String(p.date||''),v:+p.value})).filter(p=>isFinite(p.v));
+  const wrap=el('div');wrap.style.margin='14px 0';wrap.append(el('b',null,(s.test||'')+(s.unit?' ('+s.unit+')':'')));if(pts.length<2)return wrap;
+  const ok=typeof s.low==='number'&&typeof s.high==='number',vals=pts.map(p=>p.v).concat(ok?[s.low,s.high]:[]);
+  const mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn||1)*.15,lo=mn-pad,hi=mx+pad;
+  const X=i=>30+i*(W-45)/(pts.length-1),Y=v=>H-22-(v-lo)/(hi-lo)*(H-36);let g='';
+  if(ok)g+=`<rect x="30" y="${Y(s.high)}" width="${W-45}" height="${Math.max(1,Y(s.low)-Y(s.high))}" style="fill:var(--okbg)"/>`;
+  g+=`<polyline fill="none" style="stroke:var(--brand)" stroke-width="2" points="${pts.map((p,i)=>X(i)+','+Y(p.v)).join(' ')}"/>`;
+  pts.forEach((p,i)=>{g+=`<circle cx="${X(i)}" cy="${Y(p.v)}" r="3.5" style="fill:var(--brand)"/><text x="${X(i)}" y="${Y(p.v)-7}" font-size="9" text-anchor="middle" fill="currentColor">${p.v}</text><text x="${X(i)}" y="${H-6}" font-size="8" text-anchor="middle" style="fill:var(--mute)">${esc(p.d.slice(0,10))}</text>`});
+  const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('viewBox','0 0 '+W+' '+H);sv.style.cssText='width:100%;max-width:420px;display:block';sv.innerHTML=g;wrap.append(sv);
+  if(ok)wrap.append(el('span','muted','Green band = normal range ('+s.low+'–'+s.high+')'));return wrap}
+function list(c,a){const u=el('ul','l');a.forEach(x=>u.append(el('li',null,typeof x==='string'?x:JSON.stringify(x))));c.append(u)}
+
+$('#go').onclick=async()=>{
+  const status=$('#status'),btn=$('#go');$('#out').textContent='';status.className='';
+  
+  const p=P(),lang=$('#lang').value;const parts=[];let images=[];
+  docs.forEach((d,i)=>{if(d.text.trim())parts.push('=== DOCUMENT '+(i+1)+': '+d.name+' ===\n'+d.text.slice(0,30000));if(d.images.length){parts.push('=== DOCUMENT '+(i+1)+': '+d.name+' === (attached as image(s))');images.push(...d.images)}});
+  const pasted=$('#txt').value.trim();if(pasted)parts.push('=== PASTED TEXT ===\n'+pasted.slice(0,30000));
+  images=images.slice(0,8);merged=parts.join('\n\n');
+  btn.disabled=true;status.textContent='Merging and analysing your reports… this can take a minute.';
+  const prompt=`You are the analysis engine of CureIndia, an app for patients in India. Patient: ${p.name}${p.age?', age '+p.age:''}${p.sex?', '+p.sex:''}. Known conditions/habits: ${p.notes||'none given'}. Write every text value in ${lang} (keep JSON keys and the codes normal/watch/attention/fit/caution/unfit in English). Merge ALL the medical documents below into one picture and explain them in warm, simple, plain English (avoid jargon; explain terms briefly). Be careful and honest: only use what is in the documents, say when something is unclear, never diagnose with certainty, and prefer "may suggest". Use Indian units as written in the reports. Where several documents cover the same test, show the trend.
+Return ONLY JSON with this shape:
+{"summary":"3-5 friendly sentences covering the whole picture","overall":"normal|watch|attention","verdict":{"level":"fit|caution|unfit","headline":"one clear line, e.g. you look fit / fit, but needs care / not fit yet","reasoning":"2-3 plain sentences on why, based only on the reports and patient details","warning_signs":["specific symptoms tailored to the findings that mean see a doctor soon or go to emergency"],"when_to_follow_up":"when to get rechecked"},"score":0,"specialists":["type of doctor to consult and why"],"diet":["practical Indian diet and lifestyle tips tailored to the findings"],"glossary":[{"term":"medical term used","meaning":"simple meaning"}],"series":[{"test":"","unit":"","low":null,"high":null,"points":[{"date":"","value":0}]}],"urgent":["only truly urgent items needing prompt medical attention, else empty"],"documents":[{"name":"","type":"e.g. Blood test","date":"","gist":"one line"}],"findings":[{"title":"","detail":"2 plain sentences","status":"normal|watch|attention"}],"labs":[{"test":"","value":"with unit","range":"reference range","status":"normal|watch|attention","note":"short meaning"}],"conditions":["diagnoses or conditions mentioned"],"medications":[{"name":"","detail":"dose and purpose if stated"}],"trends":["changes across documents/dates"],"questions":["questions to ask the doctor"],"next_steps":["sensible general steps, lifestyle or follow-up tests, framed as things to discuss with a doctor"]}
+Order labs with abnormal values first. Verdict rules: "fit" only if nothing meaningful is abnormal, "unfit" if there are serious or urgent abnormalities, otherwise "caution". It is a general impression from the reports, not a medical fitness certificate. Always give 3-6 warning_signs, even for "fit". score is an integer 0-100 (100 = everything normal). Include series only for numeric tests that appear on 2 or more dates, oldest first. Keep each list focused (max ~12 items).
+
+DOCUMENTS:
+${merged||'(see attached images)'}`;
+  try{
+    const r=await analyze(prompt,images);
+    show(r);save(r);status.textContent='';
+    if(merged){$('#dl').hidden=false;$('#dl').onclick=()=>saveFile('cureindia-merged-reports.txt',merged)}
+    $('#out').scrollIntoView({behavior:'smooth'});
+  }catch(e){status.className='err';status.textContent=e&&e.code==='cancelled'?'Access code is needed to analyse.':e&&e.code==='rate_limited'?'Too many requests right now. Please wait a while and try again.':e&&e.code==='server_not_configured'?'The server is not set up yet (missing API key).':'Sorry, the analysis failed. Please try again.'}
+  btn.disabled=false;
+};
+
+function show(r){
+  const o=$('#out');o.textContent='';
+  const lab={normal:'Looks fine',watch:'Worth watching',attention:'Needs attention'};
+  if(r.urgent&&r.urgent.length){const u=el('div','urgent');u.append(el('b',null,'🚨 Please see a doctor promptly about:'));list(u,r.urgent);o.append(u)}
+  const V=r.verdict;
+  if(V){const lv={fit:['normal','✅','You look fit'],caution:['watch','⚠️','Fit, with cautions'],unfit:['attention','🚨','Not looking fit yet']}[V.level]||['watch','⚠️','Fit, with cautions'];
+    const v=el('div','verdict '+lv[0]),b=el('div');b.append(el('small',null,'FINAL VERDICT · '+lv[2].toUpperCase()),el('h2',null,V.headline||''),el('p',null,V.reasoning||''));v.append(el('div','vi',lv[1]),b);o.append(v);
+    o.append(el('p','muted','General impression from your reports only. This is not a medical fitness certificate.'));
+    if(V.warning_signs&&V.warning_signs.length){const w=sec('🚩 Warning signs: get medical help promptly if you notice');list(w,V.warning_signs);if(V.when_to_follow_up)w.append(el('p','muted','🗓 '+V.when_to_follow_up))}}
+  const h=el('div','card hero '+st(r.overall));
+  const top=el('div');top.append(el('span','chip '+st(r.overall),lab[st(r.overall)]));
+  h.append(top,el('h2',null,'Health picture – '+P().name),el('p',null,r.summary||''));
+  if(r.labs&&r.labs.length){const n={normal:0,watch:0,attention:0};r.labs.forEach(l=>n[st(l.status)]++);const s=el('div','stats');[['normal','Normal'],['watch','Watch'],['attention','Attention']].forEach(([k,t])=>{const d=el('div','stat '+k);d.append(el('b',null,n[k]),el('span',null,t+' results'));s.append(d)});h.append(s)}
+  if(r.score!=null){const sc=Math.max(0,Math.min(100,Math.round(+r.score||0))),col=sc>=75?'var(--ok)':sc>=50?'var(--warn)':'var(--bad)';
+    const ring=document.createElementNS('http://www.w3.org/2000/svg','svg');ring.setAttribute('viewBox','0 0 36 40');ring.setAttribute('width','96');ring.style.cssText='float:right;margin:0 0 8px 12px';
+    ring.innerHTML=`<circle cx="18" cy="18" r="15.9" fill="none" style="stroke:var(--line)" stroke-width="3"/><circle cx="18" cy="18" r="15.9" fill="none" style="stroke:${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${sc} 100" transform="rotate(-90 18 18)"/><text x="18" y="21" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">${sc}</text><text x="18" y="38" text-anchor="middle" font-size="4.5" style="fill:var(--mute)">REPORT SCORE /100</text>`;h.prepend(ring)}
+  o.append(h);
+  if(r.findings&&r.findings.length){const c=sec('Key findings');const g=el('div','grid');
+    r.findings.forEach(f=>{const d=el('div','f');d.append(el('span','chip '+st(f.status),lab[st(f.status)]),el('h3',null,f.title),el('p',null,f.detail));g.append(d)});c.append(g)}
+  if(r.labs&&r.labs.length){const c=sec('Test results');const w=el('div','tw');const t=el('table');
+    const hr=el('tr');['Test','Result','Normal range','Status','Meaning'].forEach(x=>hr.append(el('th',null,x)));t.append(hr);
+    r.labs.forEach(l=>{const tr=el('tr');if(st(l.status)==='normal')tr.dataset.ok=1;tr.append(el('td',null,l.test),el('td',null,l.value),el('td',null,l.range||'–'));const td=el('td');td.append(el('span','chip '+st(l.status),lab[st(l.status)]));tr.append(td,el('td',null,l.note||''));t.append(tr)});
+    const tg=el('label','muted noprint'),cb=document.createElement('input');cb.type='checkbox';cb.onchange=()=>t.querySelectorAll('tr[data-ok]').forEach(x=>x.hidden=cb.checked);tg.append(cb,' Show only abnormal results');w.append(t);c.append(tg,w)}
+  const ser=(r.series||[]).filter(s=>s&&s.points&&s.points.length>1);
+  if((r.trends&&r.trends.length)||ser.length){const c=sec('📈 Changes over time');if(r.trends&&r.trends.length)list(c,r.trends);ser.forEach(s=>c.append(chart(s)))}
+  if(r.conditions&&r.conditions.length){list(sec('Conditions mentioned'),r.conditions)}
+  if(r.medications&&r.medications.length){list(sec('Medicines mentioned'),r.medications.map(m=>typeof m==='string'?m:m.name+(m.detail?' – '+m.detail:'')))}
+  if(r.questions&&r.questions.length){list(sec('Questions to ask your doctor'),r.questions)}
+  if(r.next_steps&&r.next_steps.length){list(sec('Possible next steps to discuss'),r.next_steps)}
+  if(r.specialists&&r.specialists.length)list(sec('👨‍⚕️ Which doctor to consult'),r.specialists);
+  if(r.diet&&r.diet.length)list(sec('🥗 Diet & lifestyle ideas'),r.diet);
+  if(r.glossary&&r.glossary.length){const c=sec('📖 Medical terms made simple'),u=el('ul','l');r.glossary.forEach(g=>{const li=el('li');li.append(el('b',null,(g.term||'')+': '),document.createTextNode(g.meaning||''));u.append(li)});c.append(u)}
+  if(r.documents&&r.documents.length){list(sec('Documents merged ('+r.documents.length+')'),r.documents.map(d=>[d.name,d.type,d.date].filter(Boolean).join(' · ')+(d.gist?' – '+d.gist:'')))}
+  const dd=el('div','disc');dd.innerHTML='<b>⚠️ Reminder:</b> this analysis may not be accurate. Please verify everything with your doctor before making any health decision.';o.append(dd);
+  list(sec('📞 Emergency & help numbers (India)'),['112: national emergency number','108: ambulance service (most states)','14416: Tele-MANAS free mental health helpline','14555: Ayushman Bharat (PM-JAY) helpline']);
+  const txt='CureIndia summary for '+P().name+'\n'+(V?V.headline+' – '+V.reasoning+'\n':'')+(r.summary||'')+'\n(AI-generated, may not be accurate. Not medical advice.)';
+  const sh=el('div','row noprint'),wa=el('a','abtn','💬 Share on WhatsApp'),cp=el('button',null,'📋 Copy summary');wa.href='https://wa.me/?text='+encodeURIComponent(txt);wa.target='_blank';wa.rel='noopener';
+  cp.onclick=async()=>{try{await navigator.clipboard.writeText(txt);cp.textContent='✅ Copied'}catch(e){cp.textContent='Copy not available here'}};const pb=el('button','go','📄 Download PDF report');pb.onclick=()=>makePdf(r,pb);sh.append(pb,wa,cp);o.append(sh);
+  const pr=el('button','noprint','🖨️ Print');pr.onclick=()=>window.print();sh.append(pr);
+}
+['#pn','#pa','#ps','#pc'].forEach(s=>$(s).onchange=saveProf);
+$('#pd').onclick=()=>{if(profs.length<2)return;profs=profs.filter(p=>p.id!==cur);LS.set('ci_profs',profs);pick2(profs[0].id)};
+$('#demo').onclick=()=>{$('#txt').value='SAMPLE DATA (not a real patient). 45-year-old male.\nReport 10-09-2023: Hb 12.4 g/dL (13-17), LDL 142 mg/dL (<100), HbA1c 5.8 % (<5.7), Fasting glucose 104 mg/dL (70-100), Creatinine 0.9 mg/dL (0.7-1.3).\nReport 12-03-2024: Hb 11.2 g/dL (13-17), WBC 7800 /uL (4000-11000), Platelets 2.4 lakh/uL (1.5-4.1), Total cholesterol 238 mg/dL (<200), LDL 158 mg/dL (<100), HDL 38 mg/dL (>40), Triglycerides 210 mg/dL (<150), HbA1c 6.1 % (<5.7), Fasting glucose 112 mg/dL (70-100), Vitamin D 14 ng/mL (30-100), Creatinine 0.9 mg/dL (0.7-1.3).\nPrescription: Tab Atorvastatin 10 mg at night.';$('#txt').closest('details').open=true;refresh()};
+let zm=0;$('#fs').onclick=()=>{zm=!zm;document.body.style.zoom=zm?'1.15':''};
+$('#clr').onclick=()=>{try{localStorage.clear()}catch(e){}profs=[{id:'me',name:'Me',age:'',sex:'',notes:''}];cur='me';chips();fill();$('#out').textContent='';$('#clr').textContent='✅ Cleared'};
+chips();fill();loadSaved();
+</script>
+</body>
+</html>
